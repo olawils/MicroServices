@@ -26,7 +26,7 @@ namespace UserManagementService.Services
         private string GenerateVerificationCode()
         {
             Random random = new Random();
-            return random.Next(1000, 9999).ToString();
+            return random.Next(1000, 999999).ToString();
         }
     }
 }
