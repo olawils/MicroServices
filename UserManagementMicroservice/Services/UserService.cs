@@ -9,8 +9,10 @@ namespace UserManagementService.Services
     public interface IUserService
     {
         User Register(RegistrationRequest request);
+        User Login(LoginRequest request); 
         User GetUser(string userId);
         User UpdateProfile(string userId, UpdateProfileRequest request);
+        bool ResendVerificationEmail(string email);
         bool VerifyEmail(string userId, string code);
         bool VerifyPhone(string userId, string code);
     }
@@ -60,7 +62,14 @@ namespace UserManagementService.Services
             _redis.Set($"user:{user.Id}", userData);
             _redis.Set($"email:{request.Email.ToLower()}", user.Id);
 
+
+            if (!string.IsNullOrWhiteSpace(request.Phone))
+            {
+                _redis.Set($"phone:{request.Phone}", user.Id);
+            }
+            
             _emailService.SendVerificationEmail(user.Email, user.Id);
+
 
             if (!string.IsNullOrWhiteSpace(request.Phone))
             {
@@ -68,6 +77,34 @@ namespace UserManagementService.Services
             }
 
             return user;
+        }
+        
+        public User Login(LoginRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
+            {
+                throw new ArgumentException("Email and Password required");
+            }
+
+            var userId = _redis.Get($"email:{request.Email.ToLower()}");
+            if (userId == null)
+            {
+            throw new InvalidOperationException("User not found");
+            }
+            var user = GetUser(userId);
+            if (user == null)
+            {
+            throw new InvalidOperationException("User not found");
+            }
+
+            // Compare passwords
+            if (user.PasswordHash != HashPassword(request.Password))
+            {
+                throw new InvalidOperationException("Invalid password");
+            }
+            
+            return user;
+           
         }
 
         public User GetUser(string userId)
@@ -99,9 +136,19 @@ namespace UserManagementService.Services
             return user;
         }
 
-        public bool VerifyEmail(string userId, string code)
+        public bool VerifyEmail(string userEmail, string code)
         {
+
+            if (string.IsNullOrWhiteSpace(userEmail))
+            {
+                throw new ArgumentException("Email required");
+            }
+            var userId = _redis.Get($"email:{userEmail.ToLower()}") ?? throw new InvalidOperationException("User not found");
             var storedCode = _redis.Get($"email-code:{userId}");
+
+            Console.WriteLine($"[DEBUG] Stored Code: '{storedCode}'");
+             Console.WriteLine($"[DEBUG] Submitted Code: '{code}'");
+            Console.WriteLine($"[DEBUG] Match: {storedCode == code}");
             
             if (storedCode == null || storedCode != code)
             {
@@ -125,8 +172,14 @@ namespace UserManagementService.Services
             return true;
         }
 
-        public bool VerifyPhone(string userId, string code)
+        public bool VerifyPhone(string phone, string code)
         {
+
+            if (string.IsNullOrWhiteSpace(phone))
+            {
+                throw new ArgumentException("Phone required");
+            }
+            var userId = _redis.Get($"phone:{phone}") ?? throw new InvalidOperationException("User not found");
             var storedCode = _redis.Get($"phone-code:{userId}");
             
             if (storedCode == null || storedCode != code)
@@ -151,6 +204,26 @@ namespace UserManagementService.Services
             return true;
         }
 
+        public bool ResendVerificationEmail(string email)
+        {
+            if (string.IsNullOrWhiteSpace(email))
+            {
+                throw new ArgumentException("Email required");
+            }
+            var userId = _redis.Get($"email:{email.ToLower()}") ?? throw new InvalidOperationException("User not found");
+            var user = GetUser(userId);
+            if(user.EmailVerified == true)
+            {
+                return false;
+            }
+            string code = GenerateVerificationCode();
+
+            // Store code in Redis (expires in 10 minutes)
+            _redis.Set($"code:{userId}", code, TimeSpan.FromMinutes(10));
+             Console.WriteLine($"[EMAIL] Resend Verification code for {email}: {code}");
+            return true;
+        }
+
         private bool UserExists(string value)
         {
             var userId = _redis.Get($"email:{value.ToLower()}");
@@ -164,6 +237,13 @@ namespace UserManagementService.Services
                 var hash = sha256.ComputeHash(System.Text.Encoding.UTF8.GetBytes(password));
                 return Convert.ToBase64String(hash);
             }
+        }
+
+        private string GenerateVerificationCode()
+        {
+            // Generate random 6-digit code
+            Random random = new Random();
+            return random.Next(100000, 999999).ToString();
         }
     }
 }

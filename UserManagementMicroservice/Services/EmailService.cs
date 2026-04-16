@@ -23,10 +23,10 @@ namespace UserManagementService.Services
             string code = GenerateVerificationCode();
 
             // Store code in Redis (expires in 10 minutes)
-            _redis.Set($"code:{userId}", code, TimeSpan.FromMinutes(10));
+            _redis.Set($"email-code:{userId}", code, TimeSpan.FromMinutes(10));
 
           
-            Console.WriteLine($"[EMAIL] Verification code for {email}: {code}");
+            Console.WriteLine($"[EMAIL SERVICE] Verification code for {email}: {code}");
         }
 
         public void SendWelcomeEmail(string email, string firstName)

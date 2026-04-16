@@ -34,3 +34,4 @@
 /Users/mac/Desktop/C#/Microservice/UserManagementMicroservice/obj/Debug/net9.0/UserManagementMicroservice.pdb
 /Users/mac/Desktop/C#/Microservice/UserManagementMicroservice/obj/Debug/net9.0/UserManagementMicroservice.genruntimeconfig.cache
 /Users/mac/Desktop/C#/Microservice/UserManagementMicroservice/obj/Debug/net9.0/ref/UserManagementMicroservice.dll
+/Users/mac/Desktop/C#/Microservice/UserManagementMicroservice/obj/Debug/net9.0/UserManagementMicroservice.sourcelink.json

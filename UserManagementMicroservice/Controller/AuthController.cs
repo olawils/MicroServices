@@ -18,8 +18,8 @@ using System;
         {
             _userService = userService;
         }
-        
-         // POST /api/auth/register
+
+        // POST /api/auth/register
         // Register new user
         [HttpPost("register")]
         public ActionResult<ApiResponse<User>> Register([FromBody] RegistrationRequest request)
@@ -27,7 +27,7 @@ using System;
             try
             {
                 var user = _userService.Register(request);
-                
+
                 return Ok(ApiResponse<User>.SuccessResponse(
                     user,
                     "User registered successfully. Check email/SMS for verification codes."
@@ -36,20 +36,54 @@ using System;
             catch (ArgumentException ex)
             {
                 return BadRequest(ApiResponse<User>.ErrorResponse(
-                    $"Registration failed\n{ex.Message}"
+                    $"{ex.Message}"
                 ));
             }
             catch (InvalidOperationException ex)
             {
                 return BadRequest(ApiResponse<User>.ErrorResponse(
-                     $"Registration failed\n{ex.Message}"
+                     $"{ex.Message}"
                 ));
             }
             catch (Exception ex)
             {
                 return StatusCode(500, ApiResponse<User>.ErrorResponse(
                   ex.Message
-                    
+
+                ));
+            }
+        }
+
+        // POST /api/auth/login
+        [HttpPost("login")]
+       public ActionResult<ApiResponse<User>> Login([FromBody] LoginRequest request)
+        {
+            try
+            {
+                var user = _userService.Login(request);
+                return Ok(ApiResponse<User>.SuccessResponse(
+                   user,
+                   "User Logged in successfully"
+               ));
+            }
+            catch (ArgumentException ex)
+            {
+
+                return BadRequest(ApiResponse<User>.ErrorResponse(
+                    $"{ex.Message}"
+                ));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse<User>.ErrorResponse(
+                     $"{ex.Message}"
+                ));
+            }
+             catch (Exception ex)
+            {
+                return StatusCode(500, ApiResponse<User>.ErrorResponse(
+                  ex.Message
+
                 ));
             }
         }
@@ -61,12 +95,13 @@ using System;
         {
             try
             {
-                bool success = _userService.VerifyEmail(request.UserId, request.Code);
+                bool success = _userService.VerifyEmail(request.Email, request.Code);
 
                 if (!success)
                 {
+                    Console.WriteLine($"[EMAIL] Verification code for {request.Email}: {request.Code}");
                     return BadRequest(ApiResponse<object>.ErrorResponse(
-                        "Email verification failed"
+                       "Invalid or expired code"
                       
                     ));
                 }
@@ -92,13 +127,13 @@ using System;
         {
             try
             {
-                bool success = _userService.VerifyPhone(request.UserId, request.Code);
+                bool success = _userService.VerifyPhone(request.Phone, request.Code);
 
                 if (!success)
                 {
                     return BadRequest(ApiResponse<object>.ErrorResponse(
                         "Phone verification failed"
-                   
+
                     ));
                 }
 
@@ -111,10 +146,40 @@ using System;
             {
                 return StatusCode(500, ApiResponse<object>.ErrorResponse(
                     ex.Message
-                   
+
                 ));
             }
         }
-        
+
+        // POST /api/auth/rsend-email
+        // Verify phone with code
+        [HttpPost("resend-email")]
+         public ActionResult<ApiResponse<object>> ResendVeridficationEmail([FromBody] ResendVerificationRequest request)
+        {
+            try
+            {
+                bool success = _userService.ResendVerificationEmail(request.Email);
+
+                if (!success)
+                {
+                    return BadRequest(ApiResponse<object>.ErrorResponse(
+                        "Unable to send request"
+
+                    ));
+                }
+
+                return Ok(ApiResponse<object>.SuccessResponse(
+                    null,
+                    "Code send sucessfully"
+                ));
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, ApiResponse<object>.ErrorResponse(
+                    ex.Message
+
+                ));
+            }
+        }
     } 
 }
